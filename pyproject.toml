@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "takeback"
+description = "Undo for agent tool calls: saga-style rollback with a crash-safe journal"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Rezky Amaliah" }]
+keywords = ["agents", "saga", "rollback", "transactions", "llm", "reliability"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3 :: Only",
+  "Typing :: Typed",
+]
+dependencies = []
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/rzk-mel/takeback"
+Changelog = "https://github.com/rzk-mel/takeback/blob/main/CHANGELOG.md"
+
+[project.scripts]
+takeback = "takeback.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=1.18", "pytest>=8.4", "pytest-cov>=6", "ruff>=0.13"]
+integrations = ["langchain-core>=1", "openai-agents>=0.30"]
+
+[tool.hatch.version]
+path = "src/takeback/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/takeback"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+filterwarnings = ["error::ResourceWarning"]
+
+[tool.coverage.run]
+branch = true
+source = ["takeback"]
+patch = ["subprocess"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 116
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PT"]
+# RUF001-003 flag intentional non-ASCII text; UP042 would change enum formatting; ASYNC109: timeouts are part of the API
+ignore = ["RUF001", "RUF002", "RUF003", "UP041", "UP042", "ASYNC109"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "PT011", "PT012", "PT017", "SIM117", "ASYNC", "B023"]
+"examples/*" = ["S"]
