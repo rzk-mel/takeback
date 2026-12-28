@@ -382,8 +382,11 @@ def test_stuck_tool_blocks_commit(tmp_path: Path) -> None:
     undo.close()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="uses SIGKILL")
-def test_recovery_after_sigkill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
+# Windows has no SIGKILL; there os.kill with SIGTERM ends the process just as abruptly.
+KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
+
+
+def test_recovery_after_kill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
     (tmp_path / "app.py").write_text(
         textwrap.dedent("""
         import os, signal, pathlib
@@ -396,7 +399,7 @@ def test_recovery_after_sigkill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         @undo.tool(compensate=lambda c: pathlib.Path(c.args[0]).unlink(missing_ok=True), undo_failed_calls=True)
         def die(name):
             pathlib.Path(name).write_text("half")
-            os.kill(os.getpid(), signal.SIGKILL)
+            os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM))
         if __name__ == "__main__":
             with undo.run("crash"):
                 create("one"); die("two")
@@ -404,19 +407,24 @@ def test_recovery_after_sigkill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     )
     monkeypatch.chdir(tmp_path)
     done = subprocess.run([sys.executable, "app.py"], timeout=30)
-    assert done.returncode == -signal.SIGKILL
+    assert done.returncode == (KILL if os.name == "nt" else -KILL)
     assert Path("one").exists()
     assert Path("two").exists()
     assert main(["runs", "j.db"]) == 0
     assert "crash  running" in capsys.readouterr().out
-    assert main(["recover", "crash", "--app", "app:undo"]) == 0
+    # Windows offers no safe way to ask whether a process is alive, so recovery there needs --force.
+    force = ["--force"] if os.name == "nt" else []
+    if force:
+        assert main(["recover", "crash", "--app", "app:undo"]) == 2
+    assert main(["recover", "crash", "--app", "app:undo", *force]) == 0
     assert not Path("one").exists()
     assert not Path("two").exists()
     assert main(["show", "j.db", "crash"]) == 0
     assert capsys.readouterr().out.count("undone") >= 2
     assert main(["recover", "crash", "--app", "app:undo"]) == 2
     assert main(["runs", "missing.db"]) == 2
-    assert stat.S_IMODE(Path("j.db").stat().st_mode) == 0o600
+    if os.name != "nt":
+        assert stat.S_IMODE(Path("j.db").stat().st_mode) == 0o600
 
 
 def test_live_run_is_not_stolen(undo: Takeback) -> None:

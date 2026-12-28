@@ -71,7 +71,8 @@ takeback recover trip-42 --app my_app.tools:undo
 ```
 
 or `undo.unfinished()` and `undo.recover(run_id)` at start-up. Recovery refuses to touch a run whose process may still
-be alive, and only one of several workers can claim it.
+be alive, and only one of several workers can claim it. On Windows, or for a run
+started on another machine, that cannot be checked, so confirm the process is gone and add `--force`.
 
 ## Writing a compensation
 
